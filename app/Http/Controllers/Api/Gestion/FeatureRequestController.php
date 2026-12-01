@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\FeatureRequest;
 use App\Services\ActivityLogger;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -43,6 +44,16 @@ class FeatureRequestController extends Controller
             'contenido' => 'required|string|max:2000',
             'estado' => 'nullable|in:pendiente,proxima_version,descartada,implementada',
             'prioridad' => 'nullable|in:alta,media,baja',
+            // Captura opcional: se manda como multipart junto con el resto de los campos. El tope
+            // es 4 MB porque Vercel corta los pedidos de más de ~4,5 MB antes de llegar acá.
+            'imagen' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:4096',
+        ], [
+            'contenido.required' => 'Escribí en qué consiste la mejora.',
+            'contenido.max' => 'La descripción es demasiado larga (máximo 2000 caracteres).',
+            'imagen.image' => 'El archivo adjunto tiene que ser una imagen.',
+            'imagen.mimes' => 'La imagen tiene que ser JPG, PNG o WEBP.',
+            'imagen.max' => 'La imagen es demasiado pesada (máximo 4 MB).',
+            'imagen.uploaded' => 'No se pudo subir la imagen: pesa demasiado o se cortó la conexión. Probá con una más liviana.',
         ]);
 
         // Developer no pasa por triage propio: si no elige estado, entra
@@ -51,9 +62,14 @@ class FeatureRequestController extends Controller
             ? ($validated['estado'] ?? 'proxima_version')
             : 'pendiente';
 
+        $rutaImagen = $request->hasFile('imagen')
+            ? $request->file('imagen')->store('peticiones-mejora', config('filesystems.uploads_disk'))
+            : null;
+
         $peticion = FeatureRequest::create([
             'autor_id' => $user->id,
             'contenido' => $validated['contenido'],
+            'imagen' => $rutaImagen,
             'estado' => $estado,
             'prioridad' => $validated['prioridad'] ?? 'media',
         ]);
@@ -89,6 +105,11 @@ class FeatureRequestController extends Controller
     public function destroy(Request $request, FeatureRequest $featureRequest)
     {
         abort_unless($request->user()->isDeveloper(), 403);
+
+        // La petición se borra de verdad (no hay papelera), así que la captura también.
+        if ($featureRequest->imagen) {
+            Storage::disk(config('filesystems.uploads_disk'))->delete($featureRequest->imagen);
+        }
 
         $featureRequest->delete();
 
