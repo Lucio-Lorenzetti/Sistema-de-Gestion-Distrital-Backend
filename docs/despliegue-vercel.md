@@ -57,6 +57,7 @@ no, de Supabase, Brevo y Google AI Studio).
 | `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Brevo, igual que antes |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Asistente de IA |
 | `CRON_SECRET` | El mismo secreto que usa cron-job.org |
+| `AVISO_VERSION_SECRET` | Clave compartida con el **proyecto del frontend** (misma variable, mismo valor, solo Production, sin prefijo `VITE_`). Con ella el build del frontend le avisa al backend que hay una versión nueva, y el backend manda el mail al Director y a los Developer. Generarla con `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Al cargarla o cambiarla hay que redesplegar el backend |
 
 ## 3. Primer despliegue y chequeos
 
